@@ -1,9 +1,11 @@
-- Week 4: Initial class build
-- Week 5: The record does something, The registry can find one, or say there isn't one, And can take one off the books, clean 
-- Week 6: The records know how to be listed, The registry writes its own heading, One list holds them both
-- Week 7: The project gets a suite of its own, Find hands back the record it holds, Removing a stranger says no, The guard, visible in the program.
-- Week 8: The registry writes itself down, And reads itself back, A record keeps its own facts, and my fact proves it, made other design changes
-- Week 9: this week's checks, Find and Load, one line each, and my fact about Find, The registry finds every match, The registry hands back its names, And it comes back in order
-- Week 10: this week's checks, EF Core, and somewhere for the password, A record the database can keep, The migration that made the table, The registry moves into the database, A second save changes the row
-- week 11: removal of record complete
-- week 12: A second table, A test: a record's details come back, A record's details come back, The database answers
+## What it does
+
+This console app manages D&D characters: you can add, list, find, remove, and level them up. It saves characters and their inventory details in a SQL Server database.
+
+## One decision, and why
+
+I made the `DeathSaveRolls` database column non-null with a default of 3 so existing characters get three death saves when the migration is applied.
+
+## What's next
+
+Next, I want to run the full app with the configured database and check each menu option from start to save.
