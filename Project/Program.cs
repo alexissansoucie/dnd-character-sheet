@@ -98,7 +98,7 @@ class Program
             AnsiConsole.Markup("[bold blue]What do you want to do? [/] ");
             string choiceInput = Console.ReadLine()?.Trim() ?? string.Empty;
 
-            if (!int.TryParse(choiceInput, out int choice) || choice < 0 || choice > 5)
+            if (!int.TryParse(choiceInput, out int choice) || choice < 0 || choice >= MenuItems.Items.Count)
             {
                 AnsiConsole.MarkupLine($"[fuchsia]Please enter a menu number from 0 to {MenuItems.Items.Count - 1}.[/]");
                 return;

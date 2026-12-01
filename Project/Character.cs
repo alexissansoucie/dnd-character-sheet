@@ -14,8 +14,6 @@ public class Character : IListed
     private string _species = "Unknown";
     private string _class = "Unknown";
     private string _background = "Unknown";
-    private int _age;
-    private int _level = 1;
     public string Kind => "CHARACTER";
     public List<CharacterInventory> CharactersInventory { get; private set; } = new List<CharacterInventory>();
     public DateTime? Added { get; private set; }
