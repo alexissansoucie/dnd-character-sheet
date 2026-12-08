@@ -1,7 +1,5 @@
-﻿using System.ComponentModel;
-using Spectre.Console;
+﻿using Spectre.Console;
 using System;
-using System.Diagnostics;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,11 +18,6 @@ class Program
         }
 
         registry.Load(db);
-
-        Character phoenix = new Character("Phoenix Longbottom", "Phoenix", "Longbottom", "Fairy", "Rouge", "background", 45);
-        registry.Add(phoenix);
-        Character virgil = new Character("Virgil Pureman", "Virgil", "Pureman", "Human", "Bard", "background", 36);
-        registry.Add(virgil);
 
         Console.WriteLine(Registry.Topic);
         Console.WriteLine($"{registry.Count} on file.");
@@ -132,6 +125,32 @@ class Program
                 case 6:
                     CharacterFunctions.LevelUpCharacters(registry);
                     break;
+                case 7:
+                    RollDice();
+                    break;
+                case 8:
+                    CharacterTable.DisplaySorted(registry);
+                    break;
+                case 9:
+                    RegistryDesk.Import(registry);
+                    break;
+                case 10:
+                    ShowPartyStats(registry);
+                    break;
+                case 11:
+                    List<string> withGear = registry.WithDetails(db);
+                    if (withGear.Count == 0)
+                    {
+                        AnsiConsole.MarkupLine("[yellow]No character has any inventory.[/]");
+                        break;
+                    }
+
+                    AnsiConsole.MarkupLine("[bold purple]Characters with gear:[/]");
+                    foreach (string name in withGear)
+                    {
+                        AnsiConsole.MarkupLine($"  {Markup.Escape(name)}");
+                    }
+                    break;
 
                 case 0:
                     noExit = false;
@@ -149,7 +168,116 @@ class Program
             Console.WriteLine("Run the program again to pick up from what's there.");
             return;
         }
-        Console.WriteLine($"{registry.Count} on file, saved to {db}.");
+        Console.WriteLine($"{registry.Count} on file, saved to {db.Database.GetDbConnection().Database}.");
 
+    }
+
+    static void ShowPartyStats(Registry registry)
+    {
+        List<Character> characters = registry.All();
+
+        if (characters.Count == 0)
+        {
+            AnsiConsole.MarkupLine("[yellow]There are no characters on file.[/]");
+            return;
+        }
+
+        var stats = new
+        {
+            Total = characters.Count,
+            ByClass = characters
+                .GroupBy(character => character.Class, StringComparer.OrdinalIgnoreCase)
+                .OrderByDescending(group => group.Count())
+                .ThenBy(group => group.Key)
+                .Select(group => (Name: group.Key, Count: group.Count()))
+                .ToList(),
+            BySpecies = characters
+                .GroupBy(character => character.Species, StringComparer.OrdinalIgnoreCase)
+                .OrderByDescending(group => group.Count())
+                .ThenBy(group => group.Key)
+                .Select(group => (Name: group.Key, Count: group.Count()))
+                .ToList(),
+            AverageLevel = characters.Average(character => character.Level),
+            TotalWeight = characters
+                .SelectMany(character => character.CharactersInventory)
+                .Sum(item => item.TotalWeight)
+        };
+
+        AnsiConsole.MarkupLine("[bold purple]\nParty Stats[/]");
+        AnsiConsole.MarkupLine($"[blue]Characters on file:[/] {stats.Total}");
+        AnsiConsole.MarkupLine($"[blue]Average level:[/] {stats.AverageLevel:0.0}");
+        AnsiConsole.MarkupLine($"[blue]Total inventory weight:[/] {stats.TotalWeight:0.##}");
+
+        AnsiConsole.MarkupLine("[bold DarkViolet]By class[/]");
+        foreach (var (name, count) in stats.ByClass)
+        {
+            AnsiConsole.MarkupLine($"  {Markup.Escape(name)}: {count}");
+        }
+
+        AnsiConsole.MarkupLine("[bold aqua]By species[/]");
+        foreach (var (name, count) in stats.BySpecies)
+        {
+            AnsiConsole.MarkupLine($"  {Markup.Escape(name)}: {count}");
+        }
+    }
+
+    static readonly int[] DieSides = { 4, 6, 8, 10, 12, 20 };
+
+    static void RollDice()
+    {
+        int sides;
+        while (true)
+        {
+            AnsiConsole.Markup("[aqua]Which die? (d4, d6, d8, d10, d12, d20, or press enter to cancel):[/] ");
+            string input = Console.ReadLine()?.Trim().ToLowerInvariant() ?? string.Empty;
+
+            if (string.IsNullOrEmpty(input))
+            {
+                return;
+            }
+
+            if (input.StartsWith("d"))
+            {
+                input = input.Substring(1);
+            }
+
+            if (int.TryParse(input, out sides) && DieSides.Contains(sides))
+            {
+                break;
+            }
+
+            AnsiConsole.MarkupLine("[red]Choose d4, d6, d8, d10, d12, or d20.[/]");
+        }
+
+        int roll = Random.Shared.Next(1, sides + 1);
+        AnsiConsole.MarkupLine($"[DeepSkyBlue4]d{sides} rolled: [bold]{roll}[/][/]");
+
+        while (true)
+        {
+            AnsiConsole.Markup("[aqua]Roll with advantage (a), disadvantage (d), or press enter to finish:[/] ");
+            string mode = Console.ReadLine()?.Trim().ToLowerInvariant() ?? string.Empty;
+
+            if (string.IsNullOrEmpty(mode))
+            {
+                return;
+            }
+
+            bool advantage = mode == "a" || mode == "advantage";
+            bool disadvantage = mode == "d" || mode == "disadvantage";
+
+            if (!advantage && !disadvantage)
+            {
+                AnsiConsole.MarkupLine("[red]Enter a, d, or press enter.[/]");
+                continue;
+            }
+
+            int first = Random.Shared.Next(1, sides + 1);
+            int second = Random.Shared.Next(1, sides + 1);
+            int counted = advantage ? Math.Max(first, second) : Math.Min(first, second);
+            string label = advantage ? "advantage, higher" : "disadvantage, lower";
+
+            AnsiConsole.MarkupLine($"[DeepSkyBlue4]d{sides} rolled {first} and {second} — [bold]{counted}[/] counts ({label}).[/]");
+            return;
+        }
     }
 }
