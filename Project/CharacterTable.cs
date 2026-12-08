@@ -4,7 +4,7 @@ public static class CharacterTable
 {
     public static void Display(Registry registry)
     {
-        DisplayTable(registry);
+        DisplayTable(registry, registry.All());
 
         if (registry.Count == 0)
         {
@@ -39,10 +39,15 @@ public static class CharacterTable
 
     public static void DisplayOnly(Registry registry)
     {
-        DisplayTable(registry);
+        DisplayTable(registry, registry.All());
     }
 
-    private static void DisplayTable(Registry registry)
+    public static void DisplaySorted(Registry registry)
+    {
+        DisplayTable(registry, registry.Sorted());
+    }
+
+    private static void DisplayTable(Registry registry, List<Character> characters)
     {
         AnsiConsole.MarkupLine($"[bold teal]\n{Markup.Escape(Registry.Topic)}[/]");
         AnsiConsole.MarkupLine($"[blue]{registry.Count} character(s) on file.[/]");
@@ -61,9 +66,11 @@ public static class CharacterTable
         table.AddColumn("[bold DeepSkyBlue4]Background[/]");
         table.AddColumn("[bold blue]Age[/]");
         table.AddColumn("[bold teal]Level[/]");
+        table.AddColumn("[bold CornflowerBlue]Death Saves[/]");
+        table.AddColumn("[bold DarkMagenta]Added[/]");
 
         int rowIndex = 0;
-        foreach (Character character in registry.All())
+        foreach (Character character in characters)
         {
             string rowColor = rowIndex % 2 == 0 ? "blue" : "purple";
 
@@ -74,7 +81,9 @@ public static class CharacterTable
                 $"[{rowColor}]{Markup.Escape(character.Class)}[/]",
                 $"[{rowColor}]{Markup.Escape(character.Background)}[/]",
                 $"[{rowColor}]{character.Age}[/]",
-                $"[{rowColor}]Level {character.Level} {character.Class}[/]");
+                $"[{rowColor}]Level {character.Level}[/]",
+                $"[{rowColor}]{character.DeathSaveRolls}[/]",
+                $"[{rowColor}]{character.AddedOn()}[/]");
 
             rowIndex++;
         }

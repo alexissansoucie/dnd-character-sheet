@@ -1,4 +1,3 @@
-using Microsoft.Win32;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
@@ -13,7 +12,7 @@ public class RegistryTests
     {
         var registry = new Registry();
 
-        var phoenix = new Character("Phoenix Longbottom", "Phoenix", "Longbottom", "Fairy", "Rouge", "background", 45);
+        var phoenix = new Character("Phoenix Longbottom", "Phoenix", "Longbottom", "Fairy", "Rogue", "background", 45);
         registry.Add(phoenix);
         var virgil = new Character("Virgil Pureman", "Virgil", "Pureman", "Human", "Bard", "background", 36);
         registry.Add(virgil);
@@ -29,7 +28,7 @@ public class RegistryTests
     {
         var registry = new Registry();
 
-        var depot = new Character("Phoenix Longbottom", "Phoenix", "Longbottom", "Fairy", "Rouge", "background", 45);
+        var depot = new Character("Phoenix Longbottom", "Phoenix", "Longbottom", "Fairy", "Rogue", "background", 45);
         registry.Add(depot);
 
         var found = registry.Find("Phoenix Longbottom");
@@ -42,7 +41,7 @@ public class RegistryTests
     {
         var registry = new Registry();
 
-        var keeper = new Character("Phoenix Longbottom", "Phoenix", "Longbottom", "Fairy", "Rouge", "background", 45);
+        var keeper = new Character("Phoenix Longbottom", "Phoenix", "Longbottom", "Fairy", "Rogue", "background", 45);
         registry.Add(keeper);
 
         var removed = registry.Remove("Draco Malfoy");

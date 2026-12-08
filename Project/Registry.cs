@@ -9,7 +9,6 @@ public class Registry : IListed
 {
     private readonly List<Character> _items = new List<Character>();
 
-    // TODO — Task 1. Say what your project is about, in words.
     public static string Topic => "D&D Character Sheet Manager";     // ← yours
 
     public Character NewItem(string name) => new Character(name);
@@ -42,7 +41,6 @@ public class Registry : IListed
 
     public List<Character> All()
     {
-        // TODO — Task 5. Hand back a COPY, never the list itself.
         return new List<Character>(_items);                                 // ← yours
     }
 

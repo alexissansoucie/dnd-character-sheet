@@ -1,12 +1,8 @@
-// Project/Thing.cs — Thing is a PLACEHOLDER. Rename the file and the class.
 using Spectre.Console;
 using System.Text.Json.Serialization;
 
 public class Character : IListed
 {
-    // TODO — Task 2. These three are holes: anything, anywhere, can write
-    // anything into them. Close every one into a property.
-    // Task 3 gives one of them a rule; Task 4 seals one shut.
     public int Id { get; set; }
     private string _name = "Unknown";
     private string _firstName = "Unknown";
@@ -27,7 +23,12 @@ public class Character : IListed
 
         return Added.Value.ToString("yyyy-MM-dd");
     }
-    public int DeathSaveRolls { get; set; } = 3;
+    private int _deathSaveRolls = 3;
+    public int DeathSaveRolls
+    {
+        get { return _deathSaveRolls; }
+        set { _deathSaveRolls = Math.Clamp(value, 0, 3); }
+    }
 
     public string Line() => $"{Name} is a {Species} {Class} and is currently Level {Level} - added {AddedOn()}, {DeathSaveRolls} Death Save Rolls - remaining";
 
@@ -112,12 +113,27 @@ public class Character : IListed
     [JsonInclude]
     public int Age { get; private set; }
 
+    // Same rule as AddCharacter: age must be 0 or higher. Returns false and leaves Age unchanged otherwise.
+    public bool ChangeAge(int age)
+    {
+        if (age < 0)
+        {
+            return false;
+        }
+
+        Age = age;
+        return true;
+    }
+
     [JsonInclude]
     public int Level { get; private set; } = 1;
 
     public void LevelUp()
     {
-        Level++;
+        if (Level < 20)
+        {
+            Level++;
+        }
     }
 
     public Character()
