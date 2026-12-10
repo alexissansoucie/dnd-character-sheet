@@ -12,6 +12,11 @@ public class Character : IListed
     private string _background = "Unknown";
     public string Kind => "CHARACTER";
     public List<CharacterInventory> CharactersInventory { get; private set; } = new List<CharacterInventory>();
+
+    // The other side of Campaign.Party. Ignored by JSON so a character never drags its campaigns
+    // (and through them, every other character) into a serialized file.
+    [JsonIgnore]
+    public List<Campaign> Campaigns { get; private set; } = new List<Campaign>();
     public DateTime? Added { get; private set; }
 
     public string AddedOn()

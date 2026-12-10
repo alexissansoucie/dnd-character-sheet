@@ -1,18 +1,28 @@
+public enum MainMenuOption
+{
+    AddCharacter,
+    ViewCharacters,
+    Campaigns,
+    RemoveCharacterBySelection,
+    RollDice,
+    ViewCharactersSorted,
+    ImportCharacters,
+    WhoHasGear,
+    Exit
+}
+
 public static class MenuItems
 {
-    public static readonly List<string> Items = new()
+    public static readonly IReadOnlyDictionary<MainMenuOption, string> Labels = new Dictionary<MainMenuOption, string>
     {
-        "1 - Add Character",
-        "2 - View Characters",
-        "3 - Find Character",
-        "4 - Remove Character By Name",
-        "5 - Remove Character By Selection",
-        "6 - Level Up Character(s)",
-        "7 - Roll Dice",
-        "8 - View Characters Sorted By Name",
-        "9 - Import Characters From JSON",
-        "10 - Party Stats",
-        "11 - Who Has Gear?",
-        "0 - Exit"
+        [MainMenuOption.Campaigns] = "Campaigns",
+        [MainMenuOption.AddCharacter] = "Add Character",
+        [MainMenuOption.ViewCharacters] = "View All Characters",
+        [MainMenuOption.ViewCharactersSorted] = "View Characters Sorted By Name",
+        [MainMenuOption.WhoHasGear] = "Who Has Gear?",
+        [MainMenuOption.RemoveCharacterBySelection] = "Remove Character",
+        [MainMenuOption.RollDice] = "Roll Dice",
+        [MainMenuOption.ImportCharacters] = "Import Characters From JSON",
+        [MainMenuOption.Exit] = "Exit"
     };
 }

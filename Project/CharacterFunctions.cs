@@ -2,66 +2,72 @@ using Spectre.Console;
 
 public static class CharacterFunctions
 {
-    public static void SelectCharacter(Registry registry)
+    private enum CharacterAction { View, LevelUp, EditInventory, Campaigns, Remove, RollDeathSave, Edit, Back }
+
+    private enum CharacterField { Species, Class, Background, Age, Done }
+
+    private enum SearchMethod { FullName, PartialName, Cancel }
+
+    // Pick from the given characters (everyone on file, or one campaign's party) and open the character menu.
+    public static void SelectCharacter(Registry registry, CampaignBook campaigns, List<Character> choices)
     {
-        if (registry.Count == 0)
+        if (choices.Count == 0)
         {
             AnsiConsole.MarkupLine("[yellow]There are no characters to select.[/]");
             return;
         }
 
-        while (true)
+        Character? character = PickCharacter(choices, "[DarkViolet]Which character?[/]");
+        if (character != null)
         {
-            AnsiConsole.Markup("[DarkViolet]Enter the character index (or press enter to cancel): [/] ");
-            string? input = Console.ReadLine()?.Trim();
-
-            if (string.IsNullOrEmpty(input))
-            {
-                return;
-            }
-
-            if (int.TryParse(input, out int index) &&
-                index >= 0 &&
-                index < registry.Count)
-            {
-                Character character = registry.All()[index];
-                CharacterMenu(registry, character);
-                return;
-            }
-
-            AnsiConsole.MarkupLine("[red]Enter a valid index from the table.[/]");
+            CharacterMenu(registry, campaigns, character);
         }
     }
 
-    private static void CharacterMenu(Registry registry, Character character)
+    private static Character? PickCharacter(List<Character> choices, string title)
+    {
+        return Prompts.ChooseOrCancel(
+            title,
+            choices,
+            character => $"{character.Name} — {character.Species} {character.Class}, level {character.Level}");
+    }
+
+    private static void CharacterMenu(Registry registry, CampaignBook campaigns, Character character)
     {
         while (true)
         {
-            AnsiConsole.MarkupLine($"\n[bold aqua]{Markup.Escape(character.Name)}[/]");
-            AnsiConsole.MarkupLine("[fuchsia]1 - View character[/]");
-            AnsiConsole.MarkupLine("[fuchsia]2 - Level up[/]");
-            AnsiConsole.MarkupLine("[fuchsia]3 - Edit inventory[/]");
-            AnsiConsole.MarkupLine("[fuchsia]4 - Remove character[/]");
-            AnsiConsole.MarkupLine("[fuchsia]5 - Roll death save[/]");
-            AnsiConsole.MarkupLine("[fuchsia]6 - Edit character[/]");
-            AnsiConsole.MarkupLine("[fuchsia]0 - Back[/]");
-            AnsiConsole.Markup("[bold blue]What do you want to do? [/] ");
+            Console.WriteLine();
+            CharacterAction action = Prompts.Choose(
+                $"[bold aqua]{Markup.Escape(character.Name)}[/] [blue]— what do you want to do?[/]",
+                Enum.GetValues<CharacterAction>(),
+                choice => choice switch
+                {
+                    CharacterAction.View => "View character",
+                    CharacterAction.LevelUp => "Level up",
+                    CharacterAction.EditInventory => "Edit inventory",
+                    CharacterAction.Campaigns => "Campaigns",
+                    CharacterAction.Remove => "Remove character",
+                    CharacterAction.RollDeathSave => "Roll death save",
+                    CharacterAction.Edit => "Edit character",
+                    _ => "Back"
+                });
 
-            string choice = Console.ReadLine()?.Trim() ?? string.Empty;
-
-            switch (choice)
+            switch (action)
             {
-                case "1":
+                case CharacterAction.View:
                     AnsiConsole.MarkupLine($"[aqua]{Markup.Escape(character.Line())}[/]");
                     break;
-                case "2":
+                case CharacterAction.LevelUp:
                     character.LevelUp();
                     AnsiConsole.MarkupLine($"[DeepSkyBlue4]{Markup.Escape(character.Name)} leveled up to level {character.Level}.[/]");
                     break;
-                case "3":
+                case CharacterAction.EditInventory:
                     InventoryFunctions.Edit(character);
                     break;
-                case "4":
+                case CharacterAction.Campaigns:
+                    CampaignFunctions.ManageCharacterCampaigns(character, campaigns);
+                    break;
+                case CharacterAction.Remove:
                     if (ConfirmRemoval(character))
                     {
                         registry.Remove(character.Name);
@@ -70,21 +76,18 @@ public static class CharacterFunctions
                     }
 
                     break;
-                case "5":
+                case CharacterAction.RollDeathSave:
                     if (RollDeathSave(registry, character))
                     {
                         return;
                     }
 
                     break;
-                case "6":
+                case CharacterAction.Edit:
                     EditCharacter(character);
                     break;
-                case "0":
+                case CharacterAction.Back:
                     return;
-                default:
-                    AnsiConsole.MarkupLine("[red]Please enter a valid menu number.[/]");
-                    break;
             }
         }
     }
@@ -93,47 +96,47 @@ public static class CharacterFunctions
     {
         while (true)
         {
-            AnsiConsole.MarkupLine($"\n[bold aqua]Edit {Markup.Escape(character.Name)}[/]");
-            AnsiConsole.MarkupLine($"[fuchsia]1 - Species ({Markup.Escape(character.Species)})[/]");
-            AnsiConsole.MarkupLine($"[fuchsia]2 - Class ({Markup.Escape(character.Class)})[/]");
-            AnsiConsole.MarkupLine($"[fuchsia]3 - Background ({Markup.Escape(character.Background)})[/]");
-            AnsiConsole.MarkupLine($"[fuchsia]4 - Age ({character.Age})[/]");
-            AnsiConsole.MarkupLine("[fuchsia]0 - Done[/]");
-            AnsiConsole.Markup("[bold blue]Which field do you want to change? [/] ");
+            Console.WriteLine();
+            CharacterField field = Prompts.Choose(
+                $"[bold aqua]Edit {Markup.Escape(character.Name)}[/] [blue]— which field do you want to change?[/]",
+                Enum.GetValues<CharacterField>(),
+                choice => choice switch
+                {
+                    CharacterField.Species => $"Species ({character.Species})",
+                    CharacterField.Class => $"Class ({character.Class})",
+                    CharacterField.Background => $"Background ({character.Background})",
+                    CharacterField.Age => $"Age ({character.Age})",
+                    _ => "Done"
+                });
 
-            string choice = Console.ReadLine()?.Trim() ?? string.Empty;
-
-            switch (choice)
+            switch (field)
             {
-                case "1":
+                case CharacterField.Species:
                     string? species = ReadNewText("species", character.Species);
                     if (species != null)
                     {
                         character.Species = species;
                     }
                     break;
-                case "2":
+                case CharacterField.Class:
                     string? characterClass = ReadNewText("class", character.Class);
                     if (characterClass != null)
                     {
                         character.Class = characterClass;
                     }
                     break;
-                case "3":
+                case CharacterField.Background:
                     string? background = ReadNewText("background", character.Background);
                     if (background != null)
                     {
                         character.Background = background;
                     }
                     break;
-                case "4":
+                case CharacterField.Age:
                     EditAge(character);
                     break;
-                case "0":
+                case CharacterField.Done:
                     return;
-                default:
-                    AnsiConsole.MarkupLine("[red]Please enter a valid menu number.[/]");
-                    break;
             }
         }
     }
@@ -207,38 +210,31 @@ public static class CharacterFunctions
 
     private static bool ConfirmRemoval(Character character)
     {
-        return ReadYesNo($"[red]Are you sure you want to remove {Markup.Escape(character.Name)}? (y/n)[/] ");
+        return Prompts.YesNo($"[red]Are you sure you want to remove {Markup.Escape(character.Name)}?[/]");
     }
 
     public static void FindCharacter(Registry registry)
     {
-        string? typed;
-        string searchMethod;
-        while (true)
+        SearchMethod searchMethod = Prompts.Choose(
+            "[purple]Search by[/]",
+            Enum.GetValues<SearchMethod>(),
+            choice => choice switch
+            {
+                SearchMethod.FullName => "Full name",
+                SearchMethod.PartialName => "Partial name",
+                _ => Prompts.Cancel
+            });
+
+        if (searchMethod == SearchMethod.Cancel)
         {
-            AnsiConsole.Markup("[purple]Search by Full Name (f) or Partial Name (p) (enter to cancel):[/] ");
-            typed = Console.ReadLine();
-            searchMethod = typed?.Trim() ?? string.Empty;
-
-            typed = typed?.Trim();
-            if (string.IsNullOrWhiteSpace(typed))
-            {
-                return;
-            }
-
-            if (searchMethod.Equals("f", StringComparison.OrdinalIgnoreCase) ||
-                searchMethod.Equals("p", StringComparison.OrdinalIgnoreCase))
-            {
-                break;
-            }
-            AnsiConsole.MarkupLine("[red]A valid response is required.[/]");
+            return;
         }
 
         string name;
         while (true)
         {
             AnsiConsole.Markup("[aqua]What is the Character's name? (enter to cancel)[/] ");
-            typed = Console.ReadLine()?.Trim();
+            string? typed = Console.ReadLine()?.Trim();
 
             if (string.IsNullOrWhiteSpace(typed))
             {
@@ -254,7 +250,7 @@ public static class CharacterFunctions
             AnsiConsole.MarkupLine("[red]Enter a name that contains at least one letter.[/]");
         }
 
-        if (searchMethod.Equals("f", StringComparison.OrdinalIgnoreCase))
+        if (searchMethod == SearchMethod.FullName)
         {
             Character? character = registry.Find(name);
             if (character != null)
@@ -286,7 +282,7 @@ public static class CharacterFunctions
     private static void PromptToAddCharacter(Registry registry, string searchedName)
     {
         AnsiConsole.MarkupLine($"[yellow]No character found matching {Markup.Escape(searchedName)}.[/] ");
-        if (!ReadYesNo("[aqua]Would you like to add this character? (y/n)[/] "))
+        if (!Prompts.YesNo("[aqua]Would you like to add this character?[/]"))
         {
             return;
         }
@@ -312,66 +308,21 @@ public static class CharacterFunctions
 
         CharacterTable.DisplayOnly(registry);
 
-        while (true)
+        Character? character = PickCharacter(registry.All(), "[aqua]Which character do you want to remove?[/]");
+        if (character == null)
         {
-            AnsiConsole.Markup("[aqua]Enter the character index to remove (or press enter to cancel):[/] ");
-            string input = Console.ReadLine()?.Trim() ?? string.Empty;
-
-            if (string.IsNullOrEmpty(input))
-            {
-                AnsiConsole.MarkupLine("[red]Nothing Removed.[/]");
-                return;
-            }
-
-            if (!int.TryParse(input, out int index))
-            {
-                AnsiConsole.MarkupLine("[red]Enter a valid number.[/]");
-                continue;
-            }
-
-            List<Character> characters = registry.All();
-            if (index < 0 || index >= characters.Count)
-            {
-                AnsiConsole.MarkupLine("[red]That index does not exist.[/]");
-                continue;
-            }
-
-            Character character = characters[index];
-            if (ReadYesNo($"[red]Are you sure you want to remove {Markup.Escape(character.Name)}? (y/n)[/] "))
-            {
-                registry.Remove(character.Name);
-                AnsiConsole.MarkupLine($"[red]{Markup.Escape(character.Name)} has been removed[/]");
-                return;
-            }
-
-            AnsiConsole.MarkupLine("[yellow]Character was not removed.[/]");
+            AnsiConsole.MarkupLine("[red]Nothing Removed.[/]");
             return;
         }
-    }
 
-    private static bool ReadYesNo(string prompt)
-    {
-        while (true)
+        if (ConfirmRemoval(character))
         {
-            AnsiConsole.Markup(prompt);
-            string? response = Console.ReadLine()?.Trim();
-
-            if (response != null &&
-                (response.Equals("y", StringComparison.OrdinalIgnoreCase) ||
-                 response.Equals("yes", StringComparison.OrdinalIgnoreCase)))
-            {
-                return true;
-            }
-
-            if (response != null &&
-                (response.Equals("n", StringComparison.OrdinalIgnoreCase) ||
-                 response.Equals("no", StringComparison.OrdinalIgnoreCase)))
-            {
-                return false;
-            }
-
-            AnsiConsole.MarkupLine("[red]Please enter yes or no.[/]");
+            registry.Remove(character.Name);
+            AnsiConsole.MarkupLine($"[red]{Markup.Escape(character.Name)} has been removed[/]");
+            return;
         }
+
+        AnsiConsole.MarkupLine("[yellow]Character was not removed.[/]");
     }
 
     public static void LevelUpCharacters(Registry registry)
@@ -382,7 +333,7 @@ public static class CharacterFunctions
             return;
         }
 
-        if (!ReadYesNo("[aqua]Level up ALL characters? (y/n)[/] "))
+        if (!Prompts.YesNo("[aqua]Level up ALL characters?[/]"))
         {
             AnsiConsole.MarkupLine("[yellow]No characters were leveled up.[/]");
             return;

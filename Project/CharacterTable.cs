@@ -2,7 +2,7 @@ using Spectre.Console;
 
 public static class CharacterTable
 {
-    public static void Display(Registry registry)
+    public static void Display(Registry registry, CampaignBook campaigns)
     {
         DisplayTable(registry, registry.All());
 
@@ -12,28 +12,9 @@ public static class CharacterTable
             return;
         }
 
-        AnsiConsole.MarkupLine("[DeepSkyBlue4]Would you like to select a character (y/n)?[/]");
-        while (true)
+        if (Prompts.YesNo("[DeepSkyBlue4]Would you like to select a character?[/]"))
         {
-            string? selection = Console.ReadLine()?.Trim();
-
-            if (selection != null &&
-                (selection.Equals("n", StringComparison.OrdinalIgnoreCase) ||
-                 selection.Equals("no", StringComparison.OrdinalIgnoreCase)))
-            {
-                return;
-            }
-
-            if (selection != null &&
-                (selection.Equals("y", StringComparison.OrdinalIgnoreCase) ||
-                 selection.Equals("yes", StringComparison.OrdinalIgnoreCase)))
-            {
-                CharacterFunctions.SelectCharacter(registry);
-                return;
-            }
-
-            AnsiConsole.MarkupLine("[red]Please enter yes or no.[/]");
-            AnsiConsole.Markup("[DeepSkyBlue4]Would you like to select a character (y/n)?[/] ");
+            CharacterFunctions.SelectCharacter(registry, campaigns, registry.All());
         }
     }
 
@@ -51,14 +32,25 @@ public static class CharacterTable
     {
         AnsiConsole.MarkupLine($"[bold teal]\n{Markup.Escape(Registry.Topic)}[/]");
         AnsiConsole.MarkupLine($"[blue]{registry.Count} character(s) on file.[/]");
+        WriteTable("D&D Characters", characters);
+    }
 
+    // The same table for any group of characters, e.g. one campaign's party.
+    public static void DisplayGroup(string title, List<Character> characters)
+    {
+        Console.WriteLine();
+        WriteTable(title, characters);
+    }
+
+    private static void WriteTable(string title, List<Character> characters)
+    {
         var table = new Table
         {
             Border = TableBorder.Rounded,
             BorderStyle = new Style(Color.Violet)
         };
 
-        table.Title("[bold purple]D&D Characters[/]");
+        table.Title($"[bold purple]{Markup.Escape(title)}[/]");
         table.AddColumn("[bold CornflowerBlue]Index[/]");
         table.AddColumn("[bold DarkMagenta]Name[/]");
         table.AddColumn("[bold aqua]Species[/]");
@@ -68,6 +60,7 @@ public static class CharacterTable
         table.AddColumn("[bold teal]Level[/]");
         table.AddColumn("[bold CornflowerBlue]Death Saves[/]");
         table.AddColumn("[bold DarkMagenta]Added[/]");
+        table.AddColumn("[bold aqua]Campaigns[/]");
 
         int rowIndex = 0;
         foreach (Character character in characters)
@@ -83,11 +76,19 @@ public static class CharacterTable
                 $"[{rowColor}]{character.Age}[/]",
                 $"[{rowColor}]Level {character.Level}[/]",
                 $"[{rowColor}]{character.DeathSaveRolls}[/]",
-                $"[{rowColor}]{character.AddedOn()}[/]");
+                $"[{rowColor}]{character.AddedOn()}[/]",
+                $"[{rowColor}]{Markup.Escape(CampaignNames(character))}[/]");
 
             rowIndex++;
         }
 
         AnsiConsole.Write(table);
+    }
+
+    private static string CampaignNames(Character character)
+    {
+        return character.Campaigns.Count == 0
+            ? "-"
+            : string.Join(", ", character.Campaigns.Select(c => c.Name).OrderBy(name => name));
     }
 }

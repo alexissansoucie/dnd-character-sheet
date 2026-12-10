@@ -71,6 +71,13 @@ public class Registry : IListed
     {
         foreach (Character item in _items)
         {
+            // Already queued for insert, e.g. reached through a new campaign's party.
+            // Calling Update on it would turn that insert into an update of a row that doesn't exist.
+            if (db.Entry(item).State == EntityState.Added)
+            {
+                continue;
+            }
+
             if (item.Id == 0)
             {
                 db.Characters.Add(item);

@@ -2,37 +2,39 @@ using Spectre.Console;
 
 public static class InventoryFunctions
 {
+    private enum InventoryAction { View, Add, Remove, Back }
+
     public static void Edit(Character character)
     {
         while (true)
         {
-            AnsiConsole.MarkupLine($"\n[bold aqua]{Markup.Escape(character.Name)} Inventory[/]");
-            AnsiConsole.MarkupLine("[fuchsia]1 - View inventory[/]");
-            AnsiConsole.MarkupLine("[fuchsia]2 - Add item[/]");
-            AnsiConsole.MarkupLine("[fuchsia]3 - Remove item[/]");
-            AnsiConsole.MarkupLine("[fuchsia]0 - Back[/]");
-            AnsiConsole.Markup("[bold blue]What do you want to do? [/] ");
+            Console.WriteLine();
+            InventoryAction action = Prompts.Choose(
+                $"[bold aqua]{Markup.Escape(character.Name)} Inventory[/] [blue]— what do you want to do?[/]",
+                Enum.GetValues<InventoryAction>(),
+                choice => choice switch
+                {
+                    InventoryAction.View => "View inventory",
+                    InventoryAction.Add => "Add item",
+                    InventoryAction.Remove => "Remove item",
+                    _ => "Back"
+                });
 
-            string choice = Console.ReadLine()?.Trim() ?? string.Empty;
-
-            switch (choice)
+            switch (action)
             {
-                case "1":
+                case InventoryAction.View:
                     Display(character);
                     break;
-                case "2":
+                case InventoryAction.Add:
                     CharacterInventory item = ReadInventoryItem();
                     Add(character, item);
                     AnsiConsole.MarkupLine($"[green]{Markup.Escape(item.Name)} added to the inventory.[/]");
                     break;
-                case "3":
+                case InventoryAction.Remove:
                     RemoveFromMenu(character);
                     break;
-                case "0":
+                case InventoryAction.Back:
                     return;
-                default:
-                    AnsiConsole.MarkupLine("[red]Please enter a valid menu number.[/]");
-                    break;
             }
         }
     }
@@ -160,31 +162,25 @@ public static class InventoryFunctions
         }
 
         Display(character);
-        while (true)
+
+        // Picks by position, not by item, so two identical items stay distinguishable.
+        const int cancel = -1;
+        int index = Prompts.Choose(
+            "[aqua]Which item do you want to remove?[/]",
+            Enumerable.Range(0, character.CharactersInventory.Count).Append(cancel),
+            i => i == cancel
+                ? Prompts.Cancel
+                : $"{character.CharactersInventory[i].Name} (x{character.CharactersInventory[i].Quantity})");
+
+        if (index == cancel)
         {
-            AnsiConsole.Markup("[aqua]Which inventory index do you want to remove? (enter to cancel)[/] ");
-            string input = Console.ReadLine()?.Trim() ?? string.Empty;
-
-            if (string.IsNullOrEmpty(input))
-            {
-                return;
-            }
-
-            if (!int.TryParse(input, out int index) ||
-                index < 0 ||
-                index >= character.CharactersInventory.Count)
-            {
-                AnsiConsole.MarkupLine("[red]Enter a valid inventory index.[/]");
-                continue;
-            }
-
-            string itemName = character.CharactersInventory[index].Name;
-            if (Remove(character, index))
-            {
-                AnsiConsole.MarkupLine($"[red]{Markup.Escape(itemName)} removed from the inventory.[/]");
-            }
-
             return;
+        }
+
+        string itemName = character.CharactersInventory[index].Name;
+        if (Remove(character, index))
+        {
+            AnsiConsole.MarkupLine($"[red]{Markup.Escape(itemName)} removed from the inventory.[/]");
         }
     }
 }

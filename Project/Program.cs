@@ -19,9 +19,9 @@ class Program
 
         registry.Load(db);
 
-        Console.WriteLine(Registry.Topic);
-        Console.WriteLine($"{registry.Count} on file.");
-        Console.WriteLine();
+        // After registry.Load, on the same context, so campaigns link to the registry's own characters.
+        var campaigns = new CampaignBook();
+        campaigns.Load(db);
 
         bool noExit = true;
 
@@ -80,26 +80,15 @@ class Program
 
         void Menu()
         {
-
-            AnsiConsole.MarkupLine("[bold aqua]\nD&D Character Menu[/]");
-            foreach (string item in MenuItems.Items)
-            {
-                AnsiConsole.MarkupLine($"\t[fuchsia]{Markup.Escape(item)}[/]");
-            }
             Console.WriteLine();
-
-            AnsiConsole.Markup("[bold blue]What do you want to do? [/] ");
-            string choiceInput = Console.ReadLine()?.Trim() ?? string.Empty;
-
-            if (!int.TryParse(choiceInput, out int choice) || choice < 0 || choice >= MenuItems.Items.Count)
-            {
-                AnsiConsole.MarkupLine($"[fuchsia]Please enter a menu number from 0 to {MenuItems.Items.Count - 1}.[/]");
-                return;
-            }
+            MainMenuOption choice = Prompts.Choose(
+                "[bold aqua]D&D Character Menu[/] [blue]— what do you want to do?[/]",
+                Enum.GetValues<MainMenuOption>(),
+                option => MenuItems.Labels[option]);
 
             switch (choice)
             {
-                case 1:
+                case MainMenuOption.AddCharacter:
                     Character character = Character.AddCharacter();
                     if (registry.Find(character.Name) != null)
                     {
@@ -109,35 +98,25 @@ class Program
 
                     registry.Add(character);
                     break;
-                case 2:
-                    CharacterTable.Display(registry);
+                case MainMenuOption.ViewCharacters:
+                    CharacterTable.Display(registry, campaigns);
                     break;
-                case 3:
-                    CharacterFunctions.FindCharacter(registry);
+                case MainMenuOption.Campaigns:
+                    CampaignFunctions.Menu(campaigns, registry);
                     break;
-
-                case 4:
-                    RegistryDesk.Remove(registry);
-                    break;
-                case 5:
+                case MainMenuOption.RemoveCharacterBySelection:
                     CharacterFunctions.RemoveCharacter(registry);
                     break;
-                case 6:
-                    CharacterFunctions.LevelUpCharacters(registry);
-                    break;
-                case 7:
+                case MainMenuOption.RollDice:
                     RollDice();
                     break;
-                case 8:
+                case MainMenuOption.ViewCharactersSorted:
                     CharacterTable.DisplaySorted(registry);
                     break;
-                case 9:
+                case MainMenuOption.ImportCharacters:
                     RegistryDesk.Import(registry);
                     break;
-                case 10:
-                    ShowPartyStats(registry);
-                    break;
-                case 11:
+                case MainMenuOption.WhoHasGear:
                     List<string> withGear = registry.WithDetails(db);
                     if (withGear.Count == 0)
                     {
@@ -152,14 +131,16 @@ class Program
                     }
                     break;
 
-                case 0:
+                case MainMenuOption.Exit:
                     noExit = false;
                     break;
             }
         }
-        RegistryDesk.Import(registry);
         try
         {
+            // Campaigns first: it unlinks characters removed this run, so registry.Save's
+            // SaveChanges never re-inserts one by following a campaign's party.
+            campaigns.Save(db, registry);
             registry.Save(db);
         }
         catch (DbUpdateException)
@@ -168,116 +149,46 @@ class Program
             Console.WriteLine("Run the program again to pick up from what's there.");
             return;
         }
-        Console.WriteLine($"{registry.Count} on file, saved to {db.Database.GetDbConnection().Database}.");
+        Console.WriteLine($"{registry.Count} on file and {campaigns.Count} campaign(s), saved to {db.Database.GetDbConnection().Database}.");
 
-    }
-
-    static void ShowPartyStats(Registry registry)
-    {
-        List<Character> characters = registry.All();
-
-        if (characters.Count == 0)
-        {
-            AnsiConsole.MarkupLine("[yellow]There are no characters on file.[/]");
-            return;
-        }
-
-        var stats = new
-        {
-            Total = characters.Count,
-            ByClass = characters
-                .GroupBy(character => character.Class, StringComparer.OrdinalIgnoreCase)
-                .OrderByDescending(group => group.Count())
-                .ThenBy(group => group.Key)
-                .Select(group => (Name: group.Key, Count: group.Count()))
-                .ToList(),
-            BySpecies = characters
-                .GroupBy(character => character.Species, StringComparer.OrdinalIgnoreCase)
-                .OrderByDescending(group => group.Count())
-                .ThenBy(group => group.Key)
-                .Select(group => (Name: group.Key, Count: group.Count()))
-                .ToList(),
-            AverageLevel = characters.Average(character => character.Level),
-            TotalWeight = characters
-                .SelectMany(character => character.CharactersInventory)
-                .Sum(item => item.TotalWeight)
-        };
-
-        AnsiConsole.MarkupLine("[bold purple]\nParty Stats[/]");
-        AnsiConsole.MarkupLine($"[blue]Characters on file:[/] {stats.Total}");
-        AnsiConsole.MarkupLine($"[blue]Average level:[/] {stats.AverageLevel:0.0}");
-        AnsiConsole.MarkupLine($"[blue]Total inventory weight:[/] {stats.TotalWeight:0.##}");
-
-        AnsiConsole.MarkupLine("[bold DarkViolet]By class[/]");
-        foreach (var (name, count) in stats.ByClass)
-        {
-            AnsiConsole.MarkupLine($"  {Markup.Escape(name)}: {count}");
-        }
-
-        AnsiConsole.MarkupLine("[bold aqua]By species[/]");
-        foreach (var (name, count) in stats.BySpecies)
-        {
-            AnsiConsole.MarkupLine($"  {Markup.Escape(name)}: {count}");
-        }
     }
 
     static readonly int[] DieSides = { 4, 6, 8, 10, 12, 20 };
 
     static void RollDice()
     {
-        int sides;
-        while (true)
+        const int cancel = 0;
+        int sides = Prompts.Choose(
+            "[aqua]Which die?[/]",
+            DieSides.Append(cancel),
+            side => side == cancel ? Prompts.Cancel : $"d{side}");
+
+        if (sides == cancel)
         {
-            AnsiConsole.Markup("[aqua]Which die? (d4, d6, d8, d10, d12, d20, or press enter to cancel):[/] ");
-            string input = Console.ReadLine()?.Trim().ToLowerInvariant() ?? string.Empty;
-
-            if (string.IsNullOrEmpty(input))
-            {
-                return;
-            }
-
-            if (input.StartsWith("d"))
-            {
-                input = input.Substring(1);
-            }
-
-            if (int.TryParse(input, out sides) && DieSides.Contains(sides))
-            {
-                break;
-            }
-
-            AnsiConsole.MarkupLine("[red]Choose d4, d6, d8, d10, d12, or d20.[/]");
+            return;
         }
 
         int roll = Random.Shared.Next(1, sides + 1);
         AnsiConsole.MarkupLine($"[DeepSkyBlue4]d{sides} rolled: [bold]{roll}[/][/]");
 
-        while (true)
+        const string advantageChoice = "Roll with advantage";
+        const string disadvantageChoice = "Roll with disadvantage";
+        string mode = Prompts.Choose(
+            "[aqua]Roll again?[/]",
+            new[] { advantageChoice, disadvantageChoice, "Done" },
+            choice => choice);
+
+        bool advantage = mode == advantageChoice;
+        if (!advantage && mode != disadvantageChoice)
         {
-            AnsiConsole.Markup("[aqua]Roll with advantage (a), disadvantage (d), or press enter to finish:[/] ");
-            string mode = Console.ReadLine()?.Trim().ToLowerInvariant() ?? string.Empty;
-
-            if (string.IsNullOrEmpty(mode))
-            {
-                return;
-            }
-
-            bool advantage = mode == "a" || mode == "advantage";
-            bool disadvantage = mode == "d" || mode == "disadvantage";
-
-            if (!advantage && !disadvantage)
-            {
-                AnsiConsole.MarkupLine("[red]Enter a, d, or press enter.[/]");
-                continue;
-            }
-
-            int first = Random.Shared.Next(1, sides + 1);
-            int second = Random.Shared.Next(1, sides + 1);
-            int counted = advantage ? Math.Max(first, second) : Math.Min(first, second);
-            string label = advantage ? "advantage, higher" : "disadvantage, lower";
-
-            AnsiConsole.MarkupLine($"[DeepSkyBlue4]d{sides} rolled {first} and {second} — [bold]{counted}[/] counts ({label}).[/]");
             return;
         }
+
+        int first = Random.Shared.Next(1, sides + 1);
+        int second = Random.Shared.Next(1, sides + 1);
+        int counted = advantage ? Math.Max(first, second) : Math.Min(first, second);
+        string label = advantage ? "advantage, higher" : "disadvantage, lower";
+
+        AnsiConsole.MarkupLine($"[DeepSkyBlue4]d{sides} rolled {first} and {second} — [bold]{counted}[/] counts ({label}).[/]");
     }
 }
