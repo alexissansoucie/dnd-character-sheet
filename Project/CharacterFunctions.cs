@@ -8,6 +8,8 @@ public static class CharacterFunctions
 
     private enum SearchMethod { FullName, PartialName, Cancel }
 
+    private enum DeathSaveOutcome { Success, Failure, Cancel }
+
     // Pick from the given characters (everyone on file, or one campaign's party) and open the character menu.
     public static void SelectCharacter(Registry registry, CampaignBook campaigns, List<Character> choices)
     {
@@ -47,7 +49,7 @@ public static class CharacterFunctions
                     CharacterAction.EditInventory => "Edit inventory",
                     CharacterAction.Campaigns => "Campaigns",
                     CharacterAction.Remove => "Remove character",
-                    CharacterAction.RollDeathSave => "Roll death save",
+                    CharacterAction.RollDeathSave => "Record death save",
                     CharacterAction.Edit => "Edit character",
                     _ => "Back"
                 });
@@ -77,7 +79,7 @@ public static class CharacterFunctions
 
                     break;
                 case CharacterAction.RollDeathSave:
-                    if (RollDeathSave(registry, character))
+                    if (RecordDeathSave(registry, character))
                     {
                         return;
                     }
@@ -183,13 +185,27 @@ public static class CharacterFunctions
         }
     }
 
+    // The player rolls a real d20 at the table and says whether it saved; this records the outcome.
     // Returns true when the character died and was removed from the registry.
-    private static bool RollDeathSave(Registry registry, Character character)
+    private static bool RecordDeathSave(Registry registry, Character character)
     {
-        int roll = Random.Shared.Next(1, 21);
-        AnsiConsole.MarkupLine($"[aqua]{Markup.Escape(character.Name)} rolled a {roll}.[/]");
+        DeathSaveOutcome outcome = Prompts.Choose(
+            $"[aqua]How did {Markup.Escape(character.Name)}'s death save go?[/]",
+            Enum.GetValues<DeathSaveOutcome>(),
+            choice => choice switch
+            {
+                DeathSaveOutcome.Success => "Success",
+                DeathSaveOutcome.Failure => "Failure",
+                _ => Prompts.Cancel
+            });
 
-        if (roll >= 10)
+        if (outcome == DeathSaveOutcome.Cancel)
+        {
+            AnsiConsole.MarkupLine("[yellow]No death save recorded.[/]");
+            return false;
+        }
+
+        if (outcome == DeathSaveOutcome.Success)
         {
             AnsiConsole.MarkupLine($"[green]Success! {Markup.Escape(character.Name)} holds on. {character.DeathSaveRolls} death save(s) remaining.[/]");
             return false;
