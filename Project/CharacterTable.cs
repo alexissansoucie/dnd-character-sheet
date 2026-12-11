@@ -58,6 +58,8 @@ public static class CharacterTable
         table.AddColumn("[bold DeepSkyBlue4]Background[/]");
         table.AddColumn("[bold blue]Age[/]");
         table.AddColumn("[bold teal]Level[/]");
+        table.AddColumn("[bold DarkMagenta]HP[/]");
+        table.AddColumn("[bold aqua]Hit Dice[/]");
         table.AddColumn("[bold CornflowerBlue]Death Saves[/]");
         table.AddColumn("[bold DarkMagenta]Added[/]");
         table.AddColumn("[bold aqua]Campaigns[/]");
@@ -75,6 +77,8 @@ public static class CharacterTable
                 $"[{rowColor}]{Markup.Escape(character.Background)}[/]",
                 $"[{rowColor}]{character.Age}[/]",
                 $"[{rowColor}]Level {character.Level}[/]",
+                $"[{rowColor}]{character.HitPointsText}[/]",
+                $"[{rowColor}]{character.HitDiceText} {Markup.Escape(character.HitDie == "hit die" ? "" : character.HitDie)}[/]",
                 $"[{rowColor}]{character.DeathSaveRolls}[/]",
                 $"[{rowColor}]{character.AddedOn()}[/]",
                 $"[{rowColor}]{Markup.Escape(CampaignNames(character))}[/]");

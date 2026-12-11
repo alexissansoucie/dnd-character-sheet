@@ -8,7 +8,7 @@ public static class CampaignFunctions
 
     private enum CampaignField { Description, DungeonMaster, StartedOn, Schedule, NextSession, Status, Done }
 
-    private enum PartyAction { View, EditMembers, LevelUp, Back }
+    private enum PartyAction { View, EditMembers, LevelUp, ShortRest, LongRest, Back }
 
     public static void Menu(CampaignBook campaigns, Registry registry)
     {
@@ -199,6 +199,8 @@ public static class CampaignFunctions
                     PartyAction.View => "View party",
                     PartyAction.EditMembers => "Edit party members",
                     PartyAction.LevelUp => "Level up party",
+                    PartyAction.ShortRest => "Short rest",
+                    PartyAction.LongRest => "Long rest",
                     _ => "Back"
                 });
 
@@ -224,6 +226,12 @@ public static class CampaignFunctions
                     break;
                 case PartyAction.LevelUp:
                     LevelUpParty(campaign, registry);
+                    break;
+                case PartyAction.ShortRest:
+                    ShortRestParty(campaign, registry);
+                    break;
+                case PartyAction.LongRest:
+                    LongRestParty(campaign, registry);
                     break;
                 case PartyAction.Back:
                     return;
@@ -277,6 +285,44 @@ public static class CampaignFunctions
         foreach (var (name, count) in stats.BySpecies)
         {
             AnsiConsole.MarkupLine($"  {Markup.Escape(name)}: {count}");
+        }
+    }
+
+    // Each member decides how many hit dice to spend, so this walks the party one at a time.
+    private static void ShortRestParty(Campaign campaign, Registry registry)
+    {
+        List<Character> party = CampaignBook.PartyOf(campaign, registry);
+        if (party.Count == 0)
+        {
+            AnsiConsole.MarkupLine("[yellow]No one is in this party yet.[/]");
+            return;
+        }
+
+        AnsiConsole.MarkupLine($"[bold purple]{Markup.Escape(campaign.Name)} takes a short rest.[/]");
+        foreach (Character member in party)
+        {
+            CharacterFunctions.ShortRest(member);
+        }
+    }
+
+    private static void LongRestParty(Campaign campaign, Registry registry)
+    {
+        List<Character> party = CampaignBook.PartyOf(campaign, registry);
+        if (party.Count == 0)
+        {
+            AnsiConsole.MarkupLine("[yellow]No one is in this party yet.[/]");
+            return;
+        }
+
+        if (!Prompts.YesNo($"[aqua]Long rest for all {party.Count} member(s) of {Markup.Escape(campaign.Name)}?[/]"))
+        {
+            AnsiConsole.MarkupLine("[yellow]No one rested.[/]");
+            return;
+        }
+
+        foreach (Character member in party)
+        {
+            CharacterFunctions.LongRest(member);
         }
     }
 

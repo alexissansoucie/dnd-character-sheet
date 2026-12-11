@@ -2,9 +2,11 @@ using Spectre.Console;
 
 public static class CharacterFunctions
 {
-    private enum CharacterAction { View, LevelUp, EditInventory, Campaigns, Remove, RollDeathSave, Edit, Back }
+    private enum CharacterAction { View, LevelUp, ShortRest, LongRest, EditInventory, Campaigns, Remove, RollDeathSave, Edit, Back }
 
-    private enum CharacterField { Species, Class, Background, Age, Done }
+    private enum CharacterField { Species, Class, Background, Age, MaxHitPoints, CurrentHitPoints, Done }
+
+    private enum ShortRestStep { SpendHitDie, Done }
 
     private enum SearchMethod { FullName, PartialName, Cancel }
 
@@ -46,6 +48,8 @@ public static class CharacterFunctions
                 {
                     CharacterAction.View => "View character",
                     CharacterAction.LevelUp => "Level up",
+                    CharacterAction.ShortRest => "Short rest",
+                    CharacterAction.LongRest => "Long rest",
                     CharacterAction.EditInventory => "Edit inventory",
                     CharacterAction.Campaigns => "Campaigns",
                     CharacterAction.Remove => "Remove character",
@@ -62,6 +66,15 @@ public static class CharacterFunctions
                 case CharacterAction.LevelUp:
                     character.LevelUp();
                     AnsiConsole.MarkupLine($"[DeepSkyBlue4]{Markup.Escape(character.Name)} leveled up to level {character.Level}.[/]");
+                    break;
+                case CharacterAction.ShortRest:
+                    ShortRest(character);
+                    break;
+                case CharacterAction.LongRest:
+                    if (Prompts.YesNo($"[aqua]Take a long rest for {Markup.Escape(character.Name)}?[/]"))
+                    {
+                        LongRest(character);
+                    }
                     break;
                 case CharacterAction.EditInventory:
                     InventoryFunctions.Edit(character);
@@ -108,6 +121,8 @@ public static class CharacterFunctions
                     CharacterField.Class => $"Class ({character.Class})",
                     CharacterField.Background => $"Background ({character.Background})",
                     CharacterField.Age => $"Age ({character.Age})",
+                    CharacterField.MaxHitPoints => $"Max HP ({(character.HasHitPoints ? character.MaxHitPoints : "not set")})",
+                    CharacterField.CurrentHitPoints => $"Current HP ({character.HitPointsText})",
                     _ => "Done"
                 });
 
@@ -137,9 +152,112 @@ public static class CharacterFunctions
                 case CharacterField.Age:
                     EditAge(character);
                     break;
+                case CharacterField.MaxHitPoints:
+                    int? max = ReadOptionalNumber("New max HP", 1, 999);
+                    if (max != null)
+                    {
+                        character.SetMaxHitPoints(max.Value);
+                        AnsiConsole.MarkupLine($"[green]HP is now {character.HitPointsText}.[/]");
+                    }
+                    break;
+                case CharacterField.CurrentHitPoints:
+                    if (!character.HasHitPoints)
+                    {
+                        AnsiConsole.MarkupLine("[yellow]Set max HP first.[/]");
+                        break;
+                    }
+
+                    int? current = ReadOptionalNumber("New current HP", 0, character.MaxHitPoints);
+                    if (current != null)
+                    {
+                        character.SetCurrentHitPoints(current.Value);
+                        AnsiConsole.MarkupLine($"[green]HP is now {character.HitPointsText}.[/]");
+                    }
+                    break;
                 case CharacterField.Done:
                     return;
             }
+        }
+    }
+
+    // Short rest: the player rolls each hit die at the table and enters the healing (die + Con modifier).
+    public static void ShortRest(Character character)
+    {
+        string name = Markup.Escape(character.Name);
+
+        if (!character.HasHitPoints)
+        {
+            AnsiConsole.MarkupLine($"[yellow]{name} has no max HP set yet. Set it under Edit character first.[/]");
+            return;
+        }
+
+        while (true)
+        {
+            Console.WriteLine();
+            AnsiConsole.MarkupLine($"[bold aqua]Short rest — {name}[/] [blue]HP {character.HitPointsText}, hit dice {character.HitDiceText} ({character.HitDie})[/]");
+
+            if (character.HitDiceRemaining == 0)
+            {
+                AnsiConsole.MarkupLine($"[yellow]{name} has no hit dice left to spend.[/]");
+                return;
+            }
+
+            if (character.CurrentHitPoints == character.MaxHitPoints)
+            {
+                AnsiConsole.MarkupLine($"[green]{name} is at full HP.[/]");
+                return;
+            }
+
+            ShortRestStep step = Prompts.Choose(
+                "[aqua]Spend a hit die?[/]",
+                Enum.GetValues<ShortRestStep>(),
+                choice => choice == ShortRestStep.SpendHitDie
+                    ? $"Spend a hit die (roll {character.HitDie} + Con modifier)"
+                    : "Done resting");
+
+            if (step == ShortRestStep.Done)
+            {
+                return;
+            }
+
+            int? healing = ReadOptionalNumber("How much did they heal? (die + Con modifier)", 0, 999);
+            if (healing == null)
+            {
+                continue;
+            }
+
+            int? regained = character.SpendHitDie(healing.Value);
+            AnsiConsole.MarkupLine($"[green]{name} regained {regained} HP. Now HP {character.HitPointsText}, hit dice {character.HitDiceText}.[/]");
+        }
+    }
+
+    public static void LongRest(Character character)
+    {
+        character.LongRest();
+        AnsiConsole.MarkupLine(character.HasHitPoints
+            ? $"[green]{Markup.Escape(character.Name)} is rested: HP {character.HitPointsText}, hit dice {character.HitDiceText}, death saves {character.DeathSaveRolls}.[/]"
+            : $"[green]{Markup.Escape(character.Name)} is rested: hit dice {character.HitDiceText}, death saves {character.DeathSaveRolls}.[/] [yellow](No max HP set yet.)[/]");
+    }
+
+    // Returns a whole number in [min, max], or null when the person presses Enter to cancel.
+    private static int? ReadOptionalNumber(string prompt, int min, int max)
+    {
+        while (true)
+        {
+            AnsiConsole.Markup($"[aqua]{Markup.Escape(prompt)} (enter to cancel):[/] ");
+            string input = Console.ReadLine()?.Trim() ?? string.Empty;
+
+            if (string.IsNullOrEmpty(input))
+            {
+                return null;
+            }
+
+            if (int.TryParse(input, out int value) && value >= min && value <= max)
+            {
+                return value;
+            }
+
+            AnsiConsole.MarkupLine($"[red]Enter a whole number from {min} to {max}.[/]");
         }
     }
 

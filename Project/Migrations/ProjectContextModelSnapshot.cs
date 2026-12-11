@@ -102,6 +102,9 @@ namespace Project.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int>("CurrentHitPoints")
+                        .HasColumnType("int");
+
                     b.Property<int>("DeathSaveRolls")
                         .HasColumnType("int");
 
@@ -109,11 +112,17 @@ namespace Project.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int>("HitDiceRemaining")
+                        .HasColumnType("int");
+
                     b.Property<string>("LastName")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("Level")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MaxHitPoints")
                         .HasColumnType("int");
 
                     b.Property<string>("Name")

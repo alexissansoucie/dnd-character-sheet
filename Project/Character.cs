@@ -35,7 +35,7 @@ public class Character : IListed
         set { _deathSaveRolls = Math.Clamp(value, 0, 3); }
     }
 
-    public string Line() => $"{Name} is a {Species} {Class} and is currently Level {Level} - added {AddedOn()}, {DeathSaveRolls} Death Save Rolls - remaining";
+    public string Line() => $"{Name} is a {Species} {Class} and is currently Level {Level} - HP {HitPointsText}, hit dice {HitDiceText} - added {AddedOn()}, {DeathSaveRolls} Death Save Rolls - remaining";
 
     [JsonInclude]
     public string Name
@@ -138,7 +138,93 @@ public class Character : IListed
         if (Level < 20)
         {
             Level++;
+            // A new level brings a new hit die with it.
+            HitDiceRemaining++;
         }
+    }
+
+    // ── Hit points and hit dice ──────────────────────────────────────────
+    // 0 max HP means "not entered yet" (characters made before HP existed).
+
+    [JsonInclude]
+    public int MaxHitPoints { get; private set; }
+
+    [JsonInclude]
+    public int CurrentHitPoints { get; private set; }
+
+    // A character has one hit die per level; this is how many are unspent.
+    [JsonInclude]
+    public int HitDiceRemaining { get; private set; } = 1;
+
+    public bool HasHitPoints => MaxHitPoints > 0;
+
+    // The die a class rolls for hit dice. The player rolls it at the table; this is a reminder.
+    public string HitDie => Class.Trim().ToLowerInvariant() switch
+    {
+        "barbarian" => "d12",
+        "fighter" or "paladin" or "ranger" => "d10",
+        "bard" or "cleric" or "druid" or "monk" or "rogue" or "warlock" or "artificer" => "d8",
+        "sorcerer" or "wizard" => "d6",
+        _ => "hit die"
+    };
+
+    public string HitPointsText => HasHitPoints ? $"{CurrentHitPoints}/{MaxHitPoints}" : "-";
+
+    public string HitDiceText => $"{HitDiceRemaining}/{Level}";
+
+    // Lowering max also lowers current, so current never ends up above max.
+    public bool SetMaxHitPoints(int max)
+    {
+        if (max < 1)
+        {
+            return false;
+        }
+
+        bool wasUnset = !HasHitPoints;
+        MaxHitPoints = max;
+        CurrentHitPoints = wasUnset ? max : Math.Min(CurrentHitPoints, max);
+        return true;
+    }
+
+    public bool SetCurrentHitPoints(int current)
+    {
+        if (!HasHitPoints || current < 0 || current > MaxHitPoints)
+        {
+            return false;
+        }
+
+        CurrentHitPoints = current;
+        return true;
+    }
+
+    // Short rest: spend one hit die and heal what the player rolled (die + Con modifier).
+    // Returns the HP actually regained, or null when there is no hit die left to spend.
+    public int? SpendHitDie(int rolledHealing)
+    {
+        if (HitDiceRemaining == 0 || rolledHealing < 0)
+        {
+            return null;
+        }
+
+        HitDiceRemaining--;
+        int before = CurrentHitPoints;
+        CurrentHitPoints = Math.Min(MaxHitPoints, CurrentHitPoints + rolledHealing);
+
+        // 5e: regaining any hit points resets death saves.
+        if (CurrentHitPoints > before)
+        {
+            DeathSaveRolls = 3;
+        }
+
+        return CurrentHitPoints - before;
+    }
+
+    // Long rest: full HP, back half your hit dice (at least one), death saves reset.
+    public void LongRest()
+    {
+        CurrentHitPoints = MaxHitPoints;
+        HitDiceRemaining = Math.Min(Level, HitDiceRemaining + Math.Max(1, Level / 2));
+        DeathSaveRolls = 3;
     }
 
     public Character()
@@ -239,7 +325,23 @@ public class Character : IListed
             }
         } while (!int.TryParse(ageInput, out age) || age < 0);
 
-        return new Character(name, firstName, lastName, species, characterClass, background, age);
+        var character = new Character(name, firstName, lastName, species, characterClass, background, age);
+
+        AnsiConsole.Markup("[aqua]What is your Character's max HP?[/] ");
+        string maxInput;
+        int maxHitPoints;
+        do
+        {
+            maxInput = Console.ReadLine()?.Trim() ?? string.Empty;
+            if (!int.TryParse(maxInput, out maxHitPoints) || maxHitPoints < 1)
+            {
+                AnsiConsole.MarkupLine("[red]Enter a whole number of 1 or more.[/]");
+                AnsiConsole.Markup("[aqua]What is your Character's max HP?[/] ");
+            }
+        } while (!int.TryParse(maxInput, out maxHitPoints) || maxHitPoints < 1);
+
+        character.SetMaxHitPoints(maxHitPoints);
+        return character;
     }
 }
 
